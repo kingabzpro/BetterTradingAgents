@@ -9,6 +9,7 @@
 ![OpenAI Agents SDK](https://custom-icon-badges.demolab.com/badge/OpenAI_Agents_SDK-412991?logo=openai&logoColor=white)
 [![uv](https://img.shields.io/badge/uv-managed-de5fe9?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](#disclaimer)
+[![Emerging in Awesome AI Agents](https://img.shields.io/badge/Emerging_in-Awesome_AI_Agents-0969da)](https://github.com/NipunaRanasinghe/awesome-ai-agents/blob/main/EMERGING.md)
 
 [Quick start](#quick-start) · [Highlights](#highlights) · [Head-to-head](#head-to-head-with-tradingagents) · [Using the app](#using-the-app) · [Configuration](#configuration) · [API](#api) · [Backtesting](#backtesting) · [Wiki](https://github.com/kingabzpro/BetterTradingAgents/wiki)
 
