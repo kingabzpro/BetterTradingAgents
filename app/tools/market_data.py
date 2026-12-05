@@ -25,6 +25,7 @@ import httpx
 
 from app.config import settings
 from app.tools.http_client import get_client
+from app.tools.yahoo import load_yfinance as _yf
 
 
 def _exc_text(exc: BaseException) -> str:
@@ -32,15 +33,6 @@ def _exc_text(exc: BaseException) -> str:
     httpx timeouts) stringify to '', which logs as 'failed: ' and hides the
     cause - fall back to the exception type so a warning always names one."""
     return str(exc) or type(exc).__name__
-
-
-def _yf():
-    """Import yfinance lazily (P2.10): it pulls pandas and friends, so a
-    top-level import stalled every cold start, including boots that never
-    touch market data (mock mode, settings-only visits)."""
-    import yfinance
-
-    return yfinance
 
 logger = logging.getLogger("market")
 
