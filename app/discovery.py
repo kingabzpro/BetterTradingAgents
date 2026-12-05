@@ -26,14 +26,7 @@ from threading import Lock
 from time import monotonic
 
 from app.outlook import Outlook
-
-
-def _yf():
-    """Import yfinance lazily (P2.10): the screener path is the only
-    user, so ordinary runs never pay the pandas import at startup."""
-    import yfinance
-
-    return yfinance
+from app.tools.yahoo import load_yfinance as _yf
 
 logger = logging.getLogger("discovery")
 MIN_MARKET_CAP_USD = 1_000_000_000
