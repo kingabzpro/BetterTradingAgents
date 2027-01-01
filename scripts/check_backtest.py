@@ -30,6 +30,7 @@ from app.backtest.data import (  # noqa: E402
 from app.backtest.experiments import parse_pair  # noqa: E402
 from app.backtest.grade import (  # noqa: E402
     Decision,
+    Outcome,
     aggregate,
     bootstrap_mean_ci,
     buy_hold_pct,
@@ -119,6 +120,33 @@ two = grade(Decision("A", "2024-01-22", "BUY", 0.8), CLOSES, SPY, 21)
 assert buy_hold_pct(CLOSES, [one]) == 10.0  # 100 -> 110 (that outcome's exit)
 assert buy_hold_pct(CLOSES, [one, two]) == -1.0  # 100 -> 99 across both windows
 print("aggregate math OK: cum", metrics["cumulative_pct"], "hit", metrics["hit_rate_pct"])
+
+# ---- portfolio-level metrics (#56) --------------------------------------------------
+def _outcome(ticker, day, net, decision="BUY"):
+    return Outcome(ticker, day, decision, 0.8, 100.0, 100.0 + net, 21, net, net, 0.0, net)
+
+
+pair = [_outcome("A", "2024-01-01", 10.0), _outcome("B", "2024-01-01", 10.0)]
+assert aggregate(pair, 21, 21)["cumulative_pct"] == 10.0  # held together, not 21%
+# 10% and -20% at once is one -5% period; +20% and 0% (cash) follow: +10%
+mixed = [
+    _outcome("A", "2024-01-01", 10.0),
+    _outcome("B", "2024-01-01", -20.0),
+    _outcome("A", "2024-01-22", 20.0),
+    _outcome("B", "2024-01-22", 0.0, "HOLD"),
+]
+portfolio = aggregate(mixed, 21, 21)
+assert portfolio["cumulative_pct"] == 4.5 and portfolio["max_drawdown_pct"] == 5.0, portfolio
+assert portfolio["sharpe"] == sharpe([-5.0, 10.0], 365 / 21), portfolio
+assert portfolio["avg_net_pct"] == 2.5 and portfolio["hit_rate_pct"] == 66.7, portfolio
+assert aggregate(mixed[::-1], 21, 21) == portfolio, "ticker order must not matter"
+# windows longer than the step overlap: only the per-decision numbers remain
+overlapping = aggregate(mixed, 21, 42)
+for key in ("cumulative_pct", "sharpe", "max_drawdown_pct"):
+    assert overlapping[key] is None, overlapping
+assert overlapping["avg_net_pct"] == 2.5 and overlapping["hit_rate_pct"] == 66.7, overlapping
+assert period_stats(mixed, 21, horizon_days=42)["cumulative_pct"] is None
+print("portfolio metrics OK: same-date decisions share capital, overlap omits them")
 
 # ---- anti-look-ahead news filter -------------------------------------------------
 assert published_on_or_before({"published": "2024-01-05T10:00:00+00:00"}, "2024-01-10")
@@ -383,6 +411,19 @@ async def e2e():
     assert payload["flags"]["memorization_risk"].startswith("low")
     assert payload["flags"]["fundamentals_vintage"] == "excluded"
     assert (OUT_DIR / "report-mock.md").read_text().startswith("# Backtest report")
+
+    # a horizon longer than the step: the report leaves the portfolio metrics out
+    overlap = await run_backtest(
+        tickers=["NVDA", "AMD"], start=START, end=GRID_DAYS[1], step_days=21, horizon_days=42,
+        depth="fast", mode="mock", out_dir=OUT_DIR, cache=cache, name="overlap",
+    )
+    momentum = overlap.overall["baselines"]["momentum"]
+    for metrics in (overlap.overall, overlap.tickers["NVDA"], momentum):
+        assert metrics["cumulative_pct"] is None and metrics["sharpe"] is None, metrics
+    overlap_md = (OUT_DIR / "report-overlap.md").read_text()
+    assert "positions from different dates overlap" in overlap_md
+    overall_row = next(line for line in overlap_md.splitlines() if line.startswith("| overall |"))
+    assert overall_row.endswith("| - | - | - | - |"), overall_row
     snapshot_news = json.loads(
         cache._connect()
         .execute(

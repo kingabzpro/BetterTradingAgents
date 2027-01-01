@@ -171,7 +171,9 @@ def _in_holdout(outcome, holdout: str | None) -> bool:
 def _arm_summary(result: BacktestResult, holdout: str | None) -> dict:
     outcomes = [o for o in result.outcomes if _in_holdout(o, holdout)]
     alphas = [o.alpha_pct for o in outcomes if o.alpha_pct is not None]
-    stats = aggregate(outcomes, result.config["step_days"])
+    stats = aggregate(
+        outcomes, result.config["step_days"], result.config["horizon_days"]
+    )
     stats["positioned_n"] = len(alphas)
     stats["alpha_ci_pct"] = bootstrap_mean_ci(
         alphas, seed=result.config.get("seed", 7)

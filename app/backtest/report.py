@@ -99,7 +99,7 @@ def _metrics_row(name: str, m: dict) -> str:
         f"| {name} | {m['decisions']} | {counts['BUY']} / {counts['SELL']} / "
         f"{counts['HOLD']} | {_pct(m['hit_rate_pct'], signed=False)} | "
         f"{_pct(m['avg_net_pct'])} | {_pct(m['avg_alpha_pct'])} | "
-        f"{_pct(m['cumulative_pct'])} | {m['sharpe']} | "
+        f"{_pct(m['cumulative_pct'])} | {_fmt(m['sharpe'], signed=False)} | "
         f"{_pct(m['max_drawdown_pct'], signed=False)} | "
         f"{_pct(m.get('buy_hold_pct'))} |"
     )
@@ -157,6 +157,18 @@ def _markdown(payload: dict) -> str:
     rows.append(("overall", overall))
     for name, m in rows:
         lines.append(_metrics_row(name, m))
+
+    if config["horizon_days"] > config["step_days"]:
+        note = (
+            "Cumulative, Sharpe, and Max DD are omitted: the horizon is longer than "
+            "the step, so positions from different dates overlap."
+        )
+    else:
+        note = (
+            "Cumulative, Sharpe, and Max DD split the capital equally between the "
+            "decisions of one date and reinvest it at the next."
+        )
+    lines += ["", note]
 
     baselines = overall.get("baselines") or {}
     if baselines:

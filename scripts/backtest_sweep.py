@@ -128,8 +128,8 @@ def _sweep_md(
         return (
             f"| [{name}](report-sweep-{name}.md) | {result.overall['decisions']} | "
             f"{counts['BUY']} / {counts['SELL']} / {counts['HOLD']} | {cells[0]} | "
-            f"{cells[1]} | {_pct(test['cumulative_pct'])} | {test['sharpe']} | "
-            f"{test['max_drawdown_pct']:.2f}% |"
+            f"{cells[1]} | {_pct(test['cumulative_pct'])} | {_fmt(test['sharpe'], signed=False)} | "
+            f"{_pct(test['max_drawdown_pct'], signed=False)} |"
         )
 
     lines = [
