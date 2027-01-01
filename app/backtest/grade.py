@@ -127,7 +127,7 @@ def max_drawdown_pct(nets: list[float]) -> float:
 
 
 def sharpe(nets: list[float], periods_per_year: float) -> float:
-    """Annualized Sharpe of the per-decision returns (0 without variance)."""
+    """Annualized Sharpe of the period returns (0 without variance)."""
     if len(nets) < 2:
         return 0.0
     std = pstdev(nets)
@@ -136,8 +136,29 @@ def sharpe(nets: list[float], periods_per_year: float) -> float:
     return round(fmean(nets) / std * (periods_per_year**0.5), 2)
 
 
-def aggregate(outcomes: list[Outcome], step_days: int) -> dict:
-    """Per-run metrics: hit rate, averages, cumulative, Sharpe, drawdown."""
+def period_returns(outcomes: list[Outcome]) -> list[float]:
+    """Portfolio return per decision date, in date order.
+
+    Decisions on one date are held at the same time, so the capital is split
+    equally between them. HOLD, and SELL in long-only mode, keep their share in
+    cash at 0%.
+    """
+    by_date: dict[str, list[float]] = {}
+    for outcome in outcomes:
+        by_date.setdefault(outcome.date, []).append(outcome.net_pct)
+    return [fmean(by_date[day]) for day in sorted(by_date)]
+
+
+def aggregate(
+    outcomes: list[Outcome], step_days: int, horizon_days: int | None = None
+) -> dict:
+    """Per-run metrics: hit rate, averages, cumulative, Sharpe, drawdown.
+
+    Hit rate and averages are per decision. Cumulative, Sharpe, and drawdown
+    describe a portfolio that reinvests everything at each date. That needs one
+    window to end before the next starts, so the three are None when the horizon
+    is longer than the step. Without `horizon_days` the two count as equal.
+    """
     nets = [o.net_pct for o in outcomes]
     positioned = [
         o for o in outcomes if o.decision == "BUY" or (o.decision == "SELL" and o.note == "")
@@ -145,6 +166,8 @@ def aggregate(outcomes: list[Outcome], step_days: int) -> dict:
     wins = [o for o in positioned if o.net_pct > 0]
     alphas = [o.alpha_pct for o in outcomes if o.alpha_pct is not None]
     periods_per_year = 365.0 / max(1, step_days)
+    overlapping = horizon_days is not None and horizon_days > step_days
+    returns = None if overlapping else period_returns(outcomes)
     return {
         "decisions": len(outcomes),
         "counts": {
@@ -154,9 +177,9 @@ def aggregate(outcomes: list[Outcome], step_days: int) -> dict:
         "hit_rate_pct": round(len(wins) / len(positioned) * 100, 1) if positioned else None,
         "avg_net_pct": round(fmean(nets), 2) if nets else None,
         "avg_alpha_pct": round(fmean(alphas), 2) if alphas else None,
-        "cumulative_pct": cumulative_return_pct(nets),
-        "sharpe": sharpe(nets, periods_per_year),
-        "max_drawdown_pct": max_drawdown_pct(nets),
+        "cumulative_pct": None if returns is None else cumulative_return_pct(returns),
+        "sharpe": None if returns is None else sharpe(returns, periods_per_year),
+        "max_drawdown_pct": None if returns is None else max_drawdown_pct(returns),
         "periods_per_year": round(periods_per_year, 1),
     }
 
@@ -223,11 +246,14 @@ def promotion_verdict(positioned_n: int, ci: tuple[float, float] | None) -> str:
 
 
 def period_stats(
-    outcomes: list[Outcome], step_days: int, seed: int = 7
+    outcomes: list[Outcome],
+    step_days: int,
+    seed: int = 7,
+    horizon_days: int | None = None,
 ) -> dict:
     """Aggregate for one date slice plus the uncertainty and verdict the
     roadmap demands before any period becomes a headline number."""
-    metrics = aggregate(outcomes, step_days)
+    metrics = aggregate(outcomes, step_days, horizon_days)
     alphas = positioned_alphas(outcomes)
     ci = bootstrap_mean_ci(alphas, seed=seed)
     metrics["positioned_n"] = len(alphas)

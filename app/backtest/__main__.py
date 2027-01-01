@@ -86,6 +86,7 @@ def main(argv: list[str] | None = None) -> None:
 
     from app.backtest.data import FUNDAMENTALS_CURRENT, FUNDAMENTALS_SEC_EDGAR
     from app.backtest.experiments import parse_pair, run_paired
+    from app.backtest.report import _fmt, _pct
     from app.backtest.run import date_grid, run_backtest
     from app.depth import normalize_depth
 
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> None:
             print(
                 f"arm {arm}: {counts['BUY']} BUY / {counts['SELL']} SELL / "
                 f"{counts['HOLD']} HOLD | cumulative "
-                f"{result.overall['cumulative_pct']:+.2f}% | "
+                f"{_pct(result.overall['cumulative_pct'])} | "
                 f"{result.config['report_md']}"
             )
         print(f"Comparison: {report}")
@@ -157,8 +158,9 @@ def main(argv: list[str] | None = None) -> None:
         f"\n{counts['BUY']} BUY / {counts['SELL']} SELL / {counts['HOLD']} HOLD "
         f"({len(result.ungraded)} ungraded) | hit rate "
         f"{overall['hit_rate_pct'] if overall['hit_rate_pct'] is not None else '-'}% | "
-        f"cumulative {overall['cumulative_pct']:+.2f}% | "
-        f"Sharpe {overall['sharpe']} | max DD {overall['max_drawdown_pct']:.2f}%"
+        f"cumulative {_pct(overall['cumulative_pct'])} | "
+        f"Sharpe {_fmt(overall['sharpe'], signed=False)} | "
+        f"max DD {_pct(overall['max_drawdown_pct'], signed=False)}"
     )
     print(f"Report: {result.config['report_md']}")
     print(f"Manifest: {result.config['manifest_path']}")

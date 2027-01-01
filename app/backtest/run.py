@@ -254,10 +254,10 @@ async def run_backtest(
     per_ticker: dict[str, dict] = {}
     for ticker in tickers:
         own = [o for o in outcomes if o.ticker == ticker]
-        metrics = aggregate(own, step_days)
+        metrics = aggregate(own, step_days, horizon_days)
         metrics["buy_hold_pct"] = buy_hold_pct(closes_by_ticker.get(ticker, {}), own)
         per_ticker[ticker] = metrics
-    overall = aggregate(outcomes, step_days)
+    overall = aggregate(outcomes, step_days, horizon_days)
     overall["spy_cumulative_pct"] = buy_hold_pct(spy_series, outcomes)
     overall["baselines"] = {
         "all_hold": {
@@ -265,16 +265,24 @@ async def run_backtest(
             "cumulative_pct": 0.0,
             "note": "every decision HOLD scores 0 net after costs",
         },
-        "momentum": period_stats(momentum_outcomes, step_days, seed=seed),
+        "momentum": period_stats(
+            momentum_outcomes, step_days, seed=seed, horizon_days=horizon_days
+        ),
     }
     overall["periods"] = None
     if holdout is not None:
         overall["periods"] = {
             "tune": period_stats(
-                [o for o in outcomes if o.date < holdout], step_days, seed=seed
+                [o for o in outcomes if o.date < holdout],
+                step_days,
+                seed=seed,
+                horizon_days=horizon_days,
             ),
             "test": period_stats(
-                [o for o in outcomes if o.date >= holdout], step_days, seed=seed
+                [o for o in outcomes if o.date >= holdout],
+                step_days,
+                seed=seed,
+                horizon_days=horizon_days,
             ),
         }
 
